@@ -9,3 +9,11 @@ With an explicit ship subsystem preference, Attack Enemies prioritizes eligible 
 The original mod can still log its old failed selectors before this separate extension loads. Check compatibility again after either X4 or AL updates.
 
 Run `python generate.py` to rebuild the XML and `./verify.ps1 -Extracted <path>` against extracted game scripts and schemas. The checker compares preexisting and merged diagnostics and counts native damage calls. Static validation does not establish in-game behavior.
+
+## Recovery and scope
+
+Run `python package.py` to regenerate the patches in a temporary directory, compare them with the checked-in XML and build a verified install ZIP.
+
+If AL finds no visible hardpoint, a player capital can use an eligible component of the requested type as its approach target. X4 still controls weapon fire. Privateer suppression orders, protected prizes and integrated mounts are excluded from this recovery. An unconfigured Fleet Doctrine wing member can inherit focus on the same primary target when its current order belongs to that group and session. An interrupted attack restores the earlier preference unless the player has since selected another one.
+
+The isolated engine-focus exercise passed in the observer sector and remote sector. Each recorded 13 consecutive Attack samples. The first commander reverted to shields on withdrawal. The second kept a new large-weapon preference. Each unconfigured escort cleared its borrowed preference. The held escorts did not receive component targeting from this extension. These results cover order logic and candidate selection. They do not measure damage to individual components, station module hits or missile interception.

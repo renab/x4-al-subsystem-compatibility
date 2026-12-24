@@ -2,7 +2,7 @@
 from pathlib import Path
 from xml.etree import ElementTree as ET
 out=Path(__file__).resolve().parent/'renab_al_subsystem_compat/aiscripts'
-out.mkdir(exist_ok=True)
+out.mkdir(parents=True,exist_ok=True)
 def save(name,text):
     doc=ET.fromstring('<diff>'+text+'</diff>')
     ET.indent(doc)

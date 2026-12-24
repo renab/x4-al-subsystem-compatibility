@@ -37,5 +37,5 @@ foreach($f in Get-ChildItem "$PSScriptRoot/renab_al_subsystem_compat/aiscripts/*
  if(($errors -join "`n") -cne ($before -join "`n")){throw "Changed diagnostics $($errors -join ' ')"}
  "PASS $($f.Name), unchanged native diagnostics $($before.Count)"
 }
-if($total -ne 12){throw 'Patch count'}
+if($total -ne 13){throw 'Patch count'}
 "Verified $total selectors"

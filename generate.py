@@ -100,7 +100,35 @@ for actor,target in [('$_locsub','$_loctarget'),('$subordinates.{$i}','$subtarge
     propagate+=f"""<add sel="//create_order[@object='{actor}'][param[@name='primarytarget' and @value='{target}']]">
       <param name="subsystemfocus" value="if @$subsystemfocus and {owner} and @{target}.exists and ({target} == $primarytarget or @{target}.container == $primarytarget) and {free('$primarytarget')} and {free('$primarytarget',actor)} then $subsystemfocus else null"/>
     </add>"""
-save('order.fight.attack.object',propagate)
+# AL resumes at its end_selecttarget label immediately before the stock
+# empty-target guard. Recover only from a missing selection, never an invalid
+# commander, a protected target, or an explicit order cancellation.
+recover=f"""
+<add sel="//aiscript/attention[@min='unknown']/actions/do_if[@value='not $target']" pos="before">
+  <do_if value="@$subsystemfocus and @player.entity.$JFD_Trace == 1 and this.assignedcontrolled.isplayerowned and (not $racSelection? or player.age ge $racSelection)">
+    <debug_text text="'[RAC] Selection ship=%1 focus=%2 primary=%3 target=%4 candidates=%5'.[this.assignedcontrolled.idcode,$subsystemfocus,@$primarytarget.idcode,@$target.class,@$locsecondarytargets.count]"/>
+    <set_value name="$racSelection" exact="player.age + 8s"/>
+  </do_if>
+  <do_if value="not $target and @$subsystemfocus and {owner} and this.ship.iscapitalship and @$primarytarget.isoperational and $primarytarget.isclass.ship and $primarytarget.canbeattacked and {free('$primarytarget')}">
+    <set_value name="$racPref" exact="$subsystemfocus"/>
+    <set_value name="$racClasses" exact="null"/>
+    {mapping}
+    <do_if value="$racClasses">
+      <find_object_component name="$racApproach" object="$primarytarget" class="$racClasses" tag="$racTags" integrated="false" checkoperational="true" invulnerable="false" indestructible="false" surfaceelement="true" multiple="true" sortbydistanceto="this.ship"/>
+      <do_for_each name="$racNext" in="$racApproach">
+        <do_if value="@$racNext.isfunctional and $racNext.canbeattacked and $racNext.container == $primarytarget and {free('$racNext')}">
+          <set_value name="$target" exact="$racNext"/>
+          {trace('Approach')}
+          <break/>
+        </do_if>
+      </do_for_each>
+      <do_if value="not $target">
+        {trace('Exhausted')}
+      </do_if>
+    </do_if>
+  </do_if>
+</add>"""
+save('order.fight.attack.object',propagate+recover)
 save('fight.attack.object.bigtarget',f"""
 <add sel="//do_if[@value='$attack_i == $attackcounter and $impactingammotable.keys.count']" pos="before">
   <do_if value="{owner} and @$subsystemfocus and @$target.isoperational and $target.container == $shoottarget and {free('$shoottarget')} and {free('$target')}">

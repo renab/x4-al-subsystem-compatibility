@@ -27,7 +27,8 @@ foreach($f in Get-ChildItem "$PSScriptRoot/renab_al_subsystem_compat/aiscripts/*
     $ref=if($op.pos -eq 'after'){$node.NextSibling}else{$node}
     foreach($child in $op.ChildNodes){
       $item=$doc.ImportNode($child,$true)
-      if($op.pos){[void]$node.ParentNode.InsertBefore($item,$ref)}else{[void]$node.AppendChild($item)}
+    if($op.pos -eq 'prepend'){[void]$node.PrependChild($item)}
+    elseif($op.pos){[void]$node.ParentNode.InsertBefore($item,$ref)}else{[void]$node.AppendChild($item)}
     }
   }
   $total++
@@ -37,5 +38,5 @@ foreach($f in Get-ChildItem "$PSScriptRoot/renab_al_subsystem_compat/aiscripts/*
  if(($errors -join "`n") -cne ($before -join "`n")){throw "Changed diagnostics $($errors -join ' ')"}
  "PASS $($f.Name), unchanged native diagnostics $($before.Count)"
 }
-if($total -ne 13){throw 'Patch count'}
+if($total -ne 16){throw 'Patch count'}
 "Verified $total selectors"

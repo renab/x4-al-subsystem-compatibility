@@ -20,6 +20,19 @@ def trace(event):
 
 focus={'engines':('engine',''),'shields':('shieldgenerator',''),'weps_m':('turret','small medium'),'weps_l':('turret','large extralarge'),'missiles':('missileturret',''),'batteries':('weapon','weapon'),'disable':('engine missileturret turret shieldgenerator weapon','')}
 def terms(prefix,names):return '['+','.join(prefix+'.'+v for v in names.split())+']'
+def search(result,ship,near=False):
+    # X4 8 accepts one connection tag at a time and rejects a null tag.
+    common=f'name="{result}" object="{ship}" class="$racClasses" surfaceelement="true" integrated="false" checkoperational="true" invulnerable="false" indestructible="false" multiple="true"'
+    if near:common+=' sortbydistanceto="this.ship"'
+    return f"""<do_if value="$racTags">
+      <create_list name="{result}"/>
+      <do_for_each name="$racTag" in="$racTags">
+        <find_object_component {common} tag="$racTag" append="true"/>
+      </do_for_each>
+    </do_if>
+    <do_else>
+      <find_object_component {common}/>
+    </do_else>"""
 mapping=''
 for i,(name,(classes,tags)) in enumerate(focus.items()):
     node='do_elseif' if i else 'do_if'
@@ -43,9 +56,9 @@ turrets=f"""
       <create_list name="$racParts"/>
       <do_for_each name="$racShip" in="$targets_capital">
         <do_if value="@$racShip.isoperational and $racShip.isclass.ship and $targets.indexof.{{$racShip}} and {free('$racShip')}">
-          <find_object_component name="$racFound" object="$racShip" class="$racClasses" tag="$racTags" surfaceelement="true" integrated="false" checkoperational="true" invulnerable="false" indestructible="false" multiple="true"/>
+          {search('$racFound','$racShip')}
           <do_for_each name="$racPart" in="$racFound">
-            <do_if value="@$racPart.isfunctional and $racPart.container == $racShip and {free('$racPart')}">
+            <do_if value="@$racPart.isfunctional and $racPart.container == $racShip and not $racParts.indexof.{{$racPart}} and {free('$racPart')}">
               <append_to_list name="$racParts" exact="$racPart"/>
               <do_if value="not $racAim or $racShip == $preferredtarget">
                 <set_value name="$racAim" exact="$racPart"/>
@@ -105,6 +118,7 @@ for actor,target in [('$_locsub','$_loctarget'),('$subordinates.{$i}','$subtarge
 # commander, a protected target, or an explicit order cancellation.
 recover=f"""
 <add sel="//aiscript/attention[@min='unknown']/actions/do_if[@value='not $target']" pos="before">
+  <do_if value="@$racOwner.exists"><set_value name="$racApplied" exact="true"/></do_if>
   <do_if value="@$subsystemfocus and @player.entity.$JFD_Trace == 1 and this.assignedcontrolled.isplayerowned and (not $racSelection? or player.age ge $racSelection)">
     <debug_text text="'[RAC] Selection ship=%1 focus=%2 primary=%3 target=%4 candidates=%5'.[this.assignedcontrolled.idcode,$subsystemfocus,@$primarytarget.idcode,@$target.class,@$locsecondarytargets.count]"/>
     <set_value name="$racSelection" exact="player.age + 8s"/>
@@ -114,7 +128,7 @@ recover=f"""
     <set_value name="$racClasses" exact="null"/>
     {mapping}
     <do_if value="$racClasses">
-      <find_object_component name="$racApproach" object="$primarytarget" class="$racClasses" tag="$racTags" integrated="false" checkoperational="true" invulnerable="false" indestructible="false" surfaceelement="true" multiple="true" sortbydistanceto="this.ship"/>
+      {search('$racApproach','$primarytarget',True)}
       <do_for_each name="$racNext" in="$racApproach">
         <do_if value="@$racNext.isfunctional and $racNext.canbeattacked and $racNext.container == $primarytarget and {free('$racNext')}">
           <set_value name="$target" exact="$racNext"/>
@@ -128,7 +142,42 @@ recover=f"""
     </do_if>
   </do_if>
 </add>"""
-save('order.fight.attack.object',propagate+recover)
+# AL's selection label can repeat, and an interrupted order bypasses finish.
+# Capture the effective pilot preference before AL first overwrites it.
+lifecycle=f"""
+<add sel="//aiscript/attention[@min='unknown']/actions/label[@name='selecttarget']" pos="after">
+  <do_if value="not $racInitialized? and this.isplayerowned">
+    <set_value name="$racInitialized" exact="true"/>
+    <do_if value="not @$subsystemfocus and not @this.controllable.pilot.$SubTargetPref and {owner} and @$primarytarget.isoperational and @this.assignedcontrolled.commander.order.$subsystemfocus and @this.assignedcontrolled.commander.order.$primarytarget == $primarytarget and @player.entity.$JFD_DutyByShip.{{this.assignedcontrolled}} == this.assignedcontrolled.commander and {free('$primarytarget')}">
+      <do_for_each name="$racSlot" in="player.entity.$JFD_Slots">
+        <do_if value="$racSlot.{{1}} == this.assignedcontrolled.commander and $racSlot.{{2}} == this.assignedcontrolled and $racSlot.{{4}} == this.assignedcontrolled.order and $racSlot.{{19}} == this.assignedcontrolled.subordinategroupid and $racSlot.{{20}} == player.entity.$JFD_Session and $racSlot.{{16}} == $primarytarget">
+          <set_value name="$subsystemfocus" exact="this.assignedcontrolled.commander.order.$subsystemfocus"/>
+          {trace('Wing')}
+          <break/>
+        </do_if>
+      </do_for_each>
+    </do_if>
+    <do_if value="@$subsystemfocus and @this.controllable.pilot.exists">
+      <set_value name="$racOwner" exact="this.controllable.pilot"/>
+      <set_value name="$racOriginal" exact="@$racOwner.$SubTargetPref"/>
+    </do_if>
+  </do_if>
+  <do_if value="@$racOwner.exists and $racApplied? and @$racOwner.$SubTargetPref != $subsystemfocus">
+    <set_value name="$racOriginal" exact="@$racOwner.$SubTargetPref"/>
+  </do_if>
+</add>
+<add sel="//aiscript/attention[@min='unknown']/actions/label[@name='finish']" pos="after">
+  <do_if value="@$racOwner.exists and @$subsystemfocus">
+    <set_value name="$subsystemfocusprev" exact="if @this.controllable.pilot == $racOwner and @$racOwner.$SubTargetPref == $subsystemfocus then $racOriginal else @this.controllable.pilot.$SubTargetPref"/>
+  </do_if>
+</add>
+<add sel="/aiscript/on_abort" pos="prepend">
+  <do_if value="@$racOwner.exists and @$subsystemfocus and @$racOwner.$SubTargetPref == $subsystemfocus">
+    <set_value name="$racOwner.$SubTargetPref" exact="$racOriginal"/>
+    {trace('Restored')}
+  </do_if>
+</add>"""
+save('order.fight.attack.object',propagate+recover+lifecycle)
 save('fight.attack.object.bigtarget',f"""
 <add sel="//do_if[@value='$attack_i == $attackcounter and $impactingammotable.keys.count']" pos="before">
   <do_if value="{owner} and @$subsystemfocus and @$target.isoperational and $target.container == $shoottarget and {free('$shoottarget')} and {free('$target')}">

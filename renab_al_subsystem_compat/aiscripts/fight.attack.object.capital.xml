@@ -37,9 +37,17 @@
         <create_list name="$racParts" />
         <do_for_each name="$racShip" in="$targets_capital">
           <do_if value="@$racShip.isoperational and $racShip.isclass.ship and $targets.indexof.{$racShip} and not (@this.assignedcontrolled.pilot.$renabHold.{$racShip} gt player.age or @this.assignedcontrolled.pilot.$renabPrizes.{$racShip} gt player.age or @this.assignedcontrolled.commander.pilot.$renabPrizes.{$racShip} gt player.age or @this.assignedcontrolled.commander.commander.pilot.$renabPrizes.{$racShip} gt player.age)">
-            <find_object_component name="$racFound" object="$racShip" class="$racClasses" tag="$racTags" surfaceelement="true" integrated="false" checkoperational="true" invulnerable="false" indestructible="false" multiple="true" />
+            <do_if value="$racTags">
+              <create_list name="$racFound" />
+              <do_for_each name="$racTag" in="$racTags">
+                <find_object_component name="$racFound" object="$racShip" class="$racClasses" surfaceelement="true" integrated="false" checkoperational="true" invulnerable="false" indestructible="false" multiple="true" tag="$racTag" append="true" />
+              </do_for_each>
+            </do_if>
+            <do_else>
+              <find_object_component name="$racFound" object="$racShip" class="$racClasses" surfaceelement="true" integrated="false" checkoperational="true" invulnerable="false" indestructible="false" multiple="true" />
+            </do_else>
             <do_for_each name="$racPart" in="$racFound">
-              <do_if value="@$racPart.isfunctional and $racPart.container == $racShip and not (@this.assignedcontrolled.pilot.$renabHold.{$racPart} gt player.age or @this.assignedcontrolled.pilot.$renabPrizes.{$racPart} gt player.age or @this.assignedcontrolled.commander.pilot.$renabPrizes.{$racPart} gt player.age or @this.assignedcontrolled.commander.commander.pilot.$renabPrizes.{$racPart} gt player.age)">
+              <do_if value="@$racPart.isfunctional and $racPart.container == $racShip and not $racParts.indexof.{$racPart} and not (@this.assignedcontrolled.pilot.$renabHold.{$racPart} gt player.age or @this.assignedcontrolled.pilot.$renabPrizes.{$racPart} gt player.age or @this.assignedcontrolled.commander.pilot.$renabPrizes.{$racPart} gt player.age or @this.assignedcontrolled.commander.commander.pilot.$renabPrizes.{$racPart} gt player.age)">
                 <append_to_list name="$racParts" exact="$racPart" />
                 <do_if value="not $racAim or $racShip == $preferredtarget">
                   <set_value name="$racAim" exact="$racPart" />

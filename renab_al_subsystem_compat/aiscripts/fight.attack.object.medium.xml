@@ -1,0 +1,100 @@
+<?xml version='1.0' encoding='utf-8'?>
+<diff>
+  <add sel="//do_if[@value='$turretmodes.indexof.{weaponmode.attackenemies}'][set_turret_targets[@weaponmode='weaponmode.attackenemies']]" pos="before">
+    <set_value name="$racPref" exact="if this.assignedcontrolled.isplayerowned and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabFocusJob then @this.assignedcontrolled.pilot.$SubTargetPref else null" />
+    <set_value name="$racClasses" exact="null" />
+    <set_value name="$racAim" exact="null" />
+    <do_if value="$racPref">
+      <do_if value="$racPref == 'engines'">
+        <set_value name="$racClasses" exact="[class.engine]" />
+        <set_value name="$racTags" exact="null" />
+      </do_if>
+      <do_elseif value="$racPref == 'shields'">
+        <set_value name="$racClasses" exact="[class.shieldgenerator]" />
+        <set_value name="$racTags" exact="null" />
+      </do_elseif>
+      <do_elseif value="$racPref == 'weps_m'">
+        <set_value name="$racClasses" exact="[class.turret]" />
+        <set_value name="$racTags" exact="[tag.small,tag.medium]" />
+      </do_elseif>
+      <do_elseif value="$racPref == 'weps_l'">
+        <set_value name="$racClasses" exact="[class.turret]" />
+        <set_value name="$racTags" exact="[tag.large,tag.extralarge]" />
+      </do_elseif>
+      <do_elseif value="$racPref == 'missiles'">
+        <set_value name="$racClasses" exact="[class.missileturret]" />
+        <set_value name="$racTags" exact="null" />
+      </do_elseif>
+      <do_elseif value="$racPref == 'batteries'">
+        <set_value name="$racClasses" exact="[class.weapon]" />
+        <set_value name="$racTags" exact="[tag.weapon]" />
+      </do_elseif>
+      <do_elseif value="$racPref == 'disable'">
+        <set_value name="$racClasses" exact="[class.engine,class.missileturret,class.turret,class.shieldgenerator,class.weapon]" />
+        <set_value name="$racTags" exact="null" />
+      </do_elseif>
+      <do_if value="$racClasses and ($turretmodes.indexof.{weaponmode.attackenemies} or ($turretmodes.indexof.{weaponmode.attackfighters} and not $targets_fighters.count and not $incomingmissiles.count))">
+        <create_list name="$racParts" />
+        <do_for_each name="$racShip" in="$targets_capital">
+          <do_if value="@$racShip.isoperational and $racShip.isclass.ship and $targets.indexof.{$racShip} and not (@this.assignedcontrolled.pilot.$renabHold.{$racShip} gt player.age or @this.assignedcontrolled.pilot.$renabPrizes.{$racShip} gt player.age or @this.assignedcontrolled.commander.pilot.$renabPrizes.{$racShip} gt player.age or @this.assignedcontrolled.commander.commander.pilot.$renabPrizes.{$racShip} gt player.age)">
+            <find_object_component name="$racFound" object="$racShip" class="$racClasses" tag="$racTags" surfaceelement="true" integrated="false" checkoperational="true" invulnerable="false" indestructible="false" multiple="true" />
+            <do_for_each name="$racPart" in="$racFound">
+              <do_if value="@$racPart.isfunctional and $racPart.container == $racShip and not (@this.assignedcontrolled.pilot.$renabHold.{$racPart} gt player.age or @this.assignedcontrolled.pilot.$renabPrizes.{$racPart} gt player.age or @this.assignedcontrolled.commander.pilot.$renabPrizes.{$racPart} gt player.age or @this.assignedcontrolled.commander.commander.pilot.$renabPrizes.{$racPart} gt player.age)">
+                <append_to_list name="$racParts" exact="$racPart" />
+                <do_if value="not $racAim or $racShip == $preferredtarget">
+                  <set_value name="$racAim" exact="$racPart" />
+                </do_if>
+              </do_if>
+            </do_for_each>
+          </do_if>
+        </do_for_each>
+        <do_if value="$racAim">
+          <do_if value="@player.entity.$JFD_Trace == 1 and (not $racNextComponents? or player.age ge $racNextComponents)">
+            <debug_text text="'[RAC] Components ship=%1 focus=%2'.[this.assignedcontrolled.idcode,@this.assignedcontrolled.pilot.$SubTargetPref]" />
+            <set_value name="$racNextComponents" exact="player.age + 8s" />
+          </do_if>
+          <create_list name="$racCombined" />
+          <append_list_elements name="$racCombined" other="$racParts" />
+          <append_list_elements name="$racCombined" group="$targets" />
+        </do_if>
+      </do_if>
+    </do_if>
+  </add>
+  <replace sel="//set_turret_targets[@weaponmode='weaponmode.attackenemies' and @target='$targets.list']/@preferredtarget">if $racAim then $racAim else $preferredtarget</replace>
+  <replace sel="//set_turret_targets[@weaponmode='weaponmode.attackenemies']/@target">if $racAim then $racCombined else $targets.list</replace>
+  <add sel="//do_if[@value='$incomingmissiles.count and $turretmodes.indexof.{weaponmode.missiledefence}']" pos="after">
+    <do_if value="$targets.count and @$racClasses and this.assignedcontrolled.isplayerowned and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabFocusJob">
+      <do_if value="$turretmodes.indexof.{weaponmode.attackfighters} and not $targets_fighters.count">
+        <do_if value="$incomingmissiles.count">
+          <set_turret_targets object="this.ship" target="$incomingmissiles.list" weaponmode="weaponmode.attackfighters" preferredtarget="$incomingmissiles.random" />
+          <do_if value="@player.entity.$JFD_Trace == 1 and (not $racNextIntercept? or player.age ge $racNextIntercept)">
+            <debug_text text="'[RAC] Intercept ship=%1 focus=%2'.[this.assignedcontrolled.idcode,@this.assignedcontrolled.pilot.$SubTargetPref]" />
+            <set_value name="$racNextIntercept" exact="player.age + 8s" />
+          </do_if>
+        </do_if>
+        <do_elseif value="$racAim">
+          <set_turret_targets object="this.ship" target="$racParts" weaponmode="weaponmode.attackfighters" preferredtarget="$racAim" />
+          <do_if value="@player.entity.$JFD_Trace == 1 and (not $racNextFallback? or player.age ge $racNextFallback)">
+            <debug_text text="'[RAC] Fallback ship=%1 focus=%2'.[this.assignedcontrolled.idcode,@this.assignedcontrolled.pilot.$SubTargetPref]" />
+            <set_value name="$racNextFallback" exact="player.age + 8s" />
+          </do_if>
+        </do_elseif>
+      </do_if>
+      <do_if value="$turretmodes.indexof.{weaponmode.missiledefence} and not $incomingmissiles.count and $targets_fighters.count">
+        <create_list name="$racFighters" />
+        <do_for_each name="$racFighter" in="$targets_fighters">
+          <do_if value="@$racFighter.isoperational and $targets.indexof.{$racFighter} and not (@this.assignedcontrolled.pilot.$renabHold.{$racFighter} gt player.age or @this.assignedcontrolled.pilot.$renabPrizes.{$racFighter} gt player.age or @this.assignedcontrolled.commander.pilot.$renabPrizes.{$racFighter} gt player.age or @this.assignedcontrolled.commander.commander.pilot.$renabPrizes.{$racFighter} gt player.age)">
+            <append_to_list name="$racFighters" exact="$racFighter" />
+          </do_if>
+        </do_for_each>
+        <do_if value="$racFighters.count">
+          <set_turret_targets object="this.ship" target="$racFighters" weaponmode="weaponmode.missiledefence" preferredtarget="$racFighters.{1}" />
+          <do_if value="@player.entity.$JFD_Trace == 1 and (not $racNextFighters? or player.age ge $racNextFighters)">
+            <debug_text text="'[RAC] Fighters ship=%1 focus=%2'.[this.assignedcontrolled.idcode,@this.assignedcontrolled.pilot.$SubTargetPref]" />
+            <set_value name="$racNextFighters" exact="player.age + 8s" />
+          </do_if>
+        </do_if>
+      </do_if>
+    </do_if>
+  </add>
+</diff>

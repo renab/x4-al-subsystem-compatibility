@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='utf-8'?>
+<diff>
+  <add sel="//do_if[@value='$attack_i == $attackcounter and $impactingammotable.keys.count']" pos="before">
+    <do_if value="this.assignedcontrolled.isplayerowned and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabFocusJob and @$subsystemfocus and @$target.isoperational and $target.container == $shoottarget and not (@this.assignedcontrolled.pilot.$renabHold.{$shoottarget} gt player.age or @this.assignedcontrolled.pilot.$renabPrizes.{$shoottarget} gt player.age or @this.assignedcontrolled.commander.pilot.$renabPrizes.{$shoottarget} gt player.age or @this.assignedcontrolled.commander.commander.pilot.$renabPrizes.{$shoottarget} gt player.age) and not (@this.assignedcontrolled.pilot.$renabHold.{$target} gt player.age or @this.assignedcontrolled.pilot.$renabPrizes.{$target} gt player.age or @this.assignedcontrolled.commander.pilot.$renabPrizes.{$target} gt player.age or @this.assignedcontrolled.commander.commander.pilot.$renabPrizes.{$target} gt player.age)">
+      <do_if value="$target.isclass.module and ['stationdocks','stationstorage','stationproduction','stationdefense','stationbuild'].indexof.{$subsystemfocus}">
+        <set_value name="$module" exact="$target" />
+        <set_value name="$surfaceelement" exact="null" />
+        <do_if value="@player.entity.$JFD_Trace == 1 and (not $racNextModule? or player.age ge $racNextModule)">
+          <debug_text text="'[RAC] Module ship=%1 focus=%2'.[this.assignedcontrolled.idcode,@this.assignedcontrolled.pilot.$SubTargetPref]" />
+          <set_value name="$racNextModule" exact="player.age + 8s" />
+        </do_if>
+      </do_if>
+      <do_elseif value="$target.issurfaceelement and $target.isfunctional and ['engines', 'shields', 'weps_m', 'weps_l', 'missiles', 'batteries', 'disable'].indexof.{$subsystemfocus}">
+        <set_value name="$surfaceelement" exact="$target" />
+        <do_if value="@player.entity.$JFD_Trace == 1 and (not $racNextSurface? or player.age ge $racNextSurface)">
+          <debug_text text="'[RAC] Surface ship=%1 focus=%2'.[this.assignedcontrolled.idcode,@this.assignedcontrolled.pilot.$SubTargetPref]" />
+          <set_value name="$racNextSurface" exact="player.age + 8s" />
+        </do_if>
+      </do_elseif>
+    </do_if>
+  </add>
+</diff>

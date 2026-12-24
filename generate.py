@@ -1,0 +1,117 @@
+"""Generate only additive X4 8.00 compatibility hooks. No extracted game scripts required."""
+from pathlib import Path
+from xml.etree import ElementTree as ET
+out=Path(__file__).resolve().parent/'renab_al_subsystem_compat/aiscripts'
+out.mkdir(exist_ok=True)
+def save(name,text):
+    doc=ET.fromstring('<diff>'+text+'</diff>')
+    ET.indent(doc)
+    (out/(name+'.xml')).write_bytes(ET.tostring(doc,encoding='utf-8',xml_declaration=True)+b'\n')
+
+def free(target,actor='this.assignedcontrolled'):
+    return 'not ('+' or '.join(f'@{actor}.{who}.{{{target}}} gt player.age' for who in
+        ('pilot.$renabHold','pilot.$renabPrizes','commander.pilot.$renabPrizes','commander.commander.pilot.$renabPrizes'))+')'
+owner="this.assignedcontrolled.isplayerowned and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabFocusJob"
+def trace(event):
+    return f"""<do_if value="@player.entity.$JFD_Trace == 1 and (not $racNext{event}? or player.age ge $racNext{event})">
+        <debug_text text="'[RAC] {event} ship=%1 focus=%2'.[this.assignedcontrolled.idcode,@this.assignedcontrolled.pilot.$SubTargetPref]"/>
+        <set_value name="$racNext{event}" exact="player.age + 8s"/>
+      </do_if>"""
+
+focus={'engines':('engine',''),'shields':('shieldgenerator',''),'weps_m':('turret','small medium'),'weps_l':('turret','large extralarge'),'missiles':('missileturret',''),'batteries':('weapon','weapon'),'disable':('engine missileturret turret shieldgenerator weapon','')}
+def terms(prefix,names):return '['+','.join(prefix+'.'+v for v in names.split())+']'
+mapping=''
+for i,(name,(classes,tags)) in enumerate(focus.items()):
+    node='do_elseif' if i else 'do_if'
+    mapping+=f"""<{node} value="$racPref == '{name}'">
+      <set_value name="$racClasses" exact="{terms('class',classes)}"/>
+      <set_value name="$racTags" exact="{terms('tag',tags) if tags else 'null'}"/>
+    </{node}>"""
+# Build a separate transient candidate list from current native contacts only.
+# Never add the preferred ship by ID after another extension has removed it.
+start="//do_if[@value='$turretmodes.indexof.{weaponmode.attackenemies}'][set_turret_targets[@weaponmode='weaponmode.attackenemies']]"
+missiles="//do_if[@value='$incomingmissiles.count and $turretmodes.indexof.{weaponmode.missiledefence}']"
+attack="//set_turret_targets[@weaponmode='weaponmode.attackenemies' and @target='$targets.list']"
+turrets=f"""
+<add sel="{start}" pos="before">
+  <set_value name="$racPref" exact="if {owner} then @this.assignedcontrolled.pilot.$SubTargetPref else null"/>
+  <set_value name="$racClasses" exact="null"/>
+  <set_value name="$racAim" exact="null"/>
+  <do_if value="$racPref">
+    {mapping}
+    <do_if value="$racClasses and ($turretmodes.indexof.{{weaponmode.attackenemies}} or ($turretmodes.indexof.{{weaponmode.attackfighters}} and not $targets_fighters.count and not $incomingmissiles.count))">
+      <create_list name="$racParts"/>
+      <do_for_each name="$racShip" in="$targets_capital">
+        <do_if value="@$racShip.isoperational and $racShip.isclass.ship and $targets.indexof.{{$racShip}} and {free('$racShip')}">
+          <find_object_component name="$racFound" object="$racShip" class="$racClasses" tag="$racTags" surfaceelement="true" integrated="false" checkoperational="true" invulnerable="false" indestructible="false" multiple="true"/>
+          <do_for_each name="$racPart" in="$racFound">
+            <do_if value="@$racPart.isfunctional and $racPart.container == $racShip and {free('$racPart')}">
+              <append_to_list name="$racParts" exact="$racPart"/>
+              <do_if value="not $racAim or $racShip == $preferredtarget">
+                <set_value name="$racAim" exact="$racPart"/>
+              </do_if>
+            </do_if>
+          </do_for_each>
+        </do_if>
+      </do_for_each>
+      <do_if value="$racAim">
+        {trace('Components')}
+        <create_list name="$racCombined"/>
+        <append_list_elements name="$racCombined" other="$racParts"/>
+        <append_list_elements name="$racCombined" group="$targets"/>
+      </do_if>
+    </do_if>
+  </do_if>
+</add>
+<replace sel="{attack}/@preferredtarget">if $racAim then $racAim else $preferredtarget</replace>
+<replace sel="//set_turret_targets[@weaponmode='weaponmode.attackenemies']/@target">if $racAim then $racCombined else $targets.list</replace>
+<add sel="{missiles}" pos="after">
+  <do_if value="$targets.count and @$racClasses and {owner}">
+    <do_if value="$turretmodes.indexof.{{weaponmode.attackfighters}} and not $targets_fighters.count">
+      <do_if value="$incomingmissiles.count">
+        <set_turret_targets object="this.ship" target="$incomingmissiles.list" weaponmode="weaponmode.attackfighters" preferredtarget="$incomingmissiles.random"/>
+        {trace('Intercept')}
+      </do_if>
+      <do_elseif value="$racAim">
+        <set_turret_targets object="this.ship" target="$racParts" weaponmode="weaponmode.attackfighters" preferredtarget="$racAim"/>
+        {trace('Fallback')}
+      </do_elseif>
+    </do_if>
+    <do_if value="$turretmodes.indexof.{{weaponmode.missiledefence}} and not $incomingmissiles.count and $targets_fighters.count">
+      <create_list name="$racFighters"/>
+      <do_for_each name="$racFighter" in="$targets_fighters">
+        <do_if value="@$racFighter.isoperational and $targets.indexof.{{$racFighter}} and {free('$racFighter')}">
+          <append_to_list name="$racFighters" exact="$racFighter"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="$racFighters.count">
+        <set_turret_targets object="this.ship" target="$racFighters" weaponmode="weaponmode.missiledefence" preferredtarget="$racFighters.{{1}}"/>
+        {trace('Fighters')}
+      </do_if>
+    </do_if>
+  </do_if>
+</add>"""
+for script in ('capital','medium'):save('fight.attack.object.'+script,turrets)
+
+# Follow the parent order only for the same large target. Do not transfer
+# its focus to an unrelated enemy allocated by the squad dispatcher.
+propagate=''
+for actor,target in [('$_locsub','$_loctarget'),('$subordinates.{$i}','$subtarget'),('$subordinates.{$i}','$target')]:
+    propagate+=f"""<add sel="//create_order[@object='{actor}'][param[@name='primarytarget' and @value='{target}']]">
+      <param name="subsystemfocus" value="if @$subsystemfocus and {owner} and @{target}.exists and ({target} == $primarytarget or @{target}.container == $primarytarget) and {free('$primarytarget')} and {free('$primarytarget',actor)} then $subsystemfocus else null"/>
+    </add>"""
+save('order.fight.attack.object',propagate)
+save('fight.attack.object.bigtarget',f"""
+<add sel="//do_if[@value='$attack_i == $attackcounter and $impactingammotable.keys.count']" pos="before">
+  <do_if value="{owner} and @$subsystemfocus and @$target.isoperational and $target.container == $shoottarget and {free('$shoottarget')} and {free('$target')}">
+    <do_if value="$target.isclass.module and ['stationdocks','stationstorage','stationproduction','stationdefense','stationbuild'].indexof.{{$subsystemfocus}}">
+      <set_value name="$module" exact="$target"/>
+      <set_value name="$surfaceelement" exact="null"/>
+      {trace('Module')}
+    </do_if>
+    <do_elseif value="$target.issurfaceelement and $target.isfunctional and {list(focus)}.indexof.{{$subsystemfocus}}">
+      <set_value name="$surfaceelement" exact="$target"/>
+      {trace('Surface')}
+    </do_elseif>
+  </do_if>
+</add>""")

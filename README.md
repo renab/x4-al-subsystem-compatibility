@@ -1,4 +1,4 @@
-# Renab AL Subsystem Compatibility 0.01
+# Renab AL Subsystem Compatibility 0.02
 
 Experimental compatibility extension for X4 8.00 with Allectus’s Subsystem Targeting Orders 3.51. Install that mod and its dependencies separately. No files from those packages are included.
 
@@ -17,3 +17,5 @@ Run `python package.py` to regenerate the patches in a temporary directory, comp
 If AL finds no visible hardpoint, a player capital can use an eligible component of the requested type as its approach target. X4 still controls weapon fire. Privateer suppression orders, protected prizes and integrated mounts are excluded from this recovery. An unconfigured Fleet Doctrine wing member can inherit focus on the same primary target when its current order belongs to that group and session. An interrupted attack restores the earlier preference unless the player has since selected another one.
 
 The isolated engine-focus exercise passed in the observer sector and remote sector. Each recorded 13 consecutive Attack samples. The first commander reverted to shields on withdrawal. The second kept a new large-weapon preference. Each unconfigured escort cleared its borrowed preference. The held escorts did not receive component targeting from this extension. These results cover order logic and candidate selection. They do not measure damage to individual components, station module hits or missile interception.
+
+0.02 only borrows focus from a recognized, enabled Fleet Doctrine registry. Standalone targeting remains available without Fleet Doctrine. The live targeting results above are from 0.01.
